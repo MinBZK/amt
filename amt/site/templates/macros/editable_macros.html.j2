@@ -185,7 +185,7 @@
                 {% for e in editable_object.form_options %}
                     <option value="{{ e.value }}"
                             {% if e.value == editable_object.value.value|string %}selected="selected"{% endif %}>
-                        {{ e.display_value | safe }}
+                        {{ e.display_value }}
                     </option>
                 {% endfor %}
             </select>
@@ -199,7 +199,7 @@
                 {% for option in nested_enum(editable_object.resource_object, editable_object.relative_resource_path, language) %}
                     <option value="{{ option.value }}"
                             {% if option.value == value %}selected="selected"{% endif %}>
-                        {{ option.display_value | safe }}
+                        {{ option.display_value }}
                     </option>
                 {% endfor %}
             </select>
@@ -222,7 +222,7 @@
                                type="checkbox"
                                {% if option.value is equal_or_includes(value) %}checked="checked"{% endif %}
                                value="{{ option.value }}" />
-                        {{ option.display_value | safe }}
+                        {{ option.display_value }}
                     </label>
                 </div>
             {% endfor %}
