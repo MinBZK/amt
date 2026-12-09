@@ -120,6 +120,34 @@ async def test_move_task(client: AsyncClient, db: DatabaseTestUtils, mocker: Moc
 
 
 @pytest.mark.asyncio
+async def test_move_task_of_other_algorithm_is_not_found(
+    client: AsyncClient, db: DatabaseTestUtils, mocker: MockFixture
+) -> None:
+    # given: task 2 belongs to algorithm 2, while the route targets algorithm 1
+    await db.given(
+        [
+            default_user(),
+            default_organization(),
+            default_algorithm("testalgorithm1"),
+            default_algorithm("testalgorithm2"),
+            default_task(algorithm_id=1, status_id=1),
+            default_task(algorithm_id=2, status_id=1),
+        ]
+    )
+    await db.init_authorizations_and_roles()
+    mocker.patch("amt.middleware.csrf.CookieOnlyCsrfProtect.validate_csrf", new_callable=mocker.AsyncMock)
+    client.cookies["fastapi-csrf-token"] = "1"
+
+    move_task_json = MovedTask(taskId=2, statusId=1, previousSiblingId=-1, nextSiblingId=-1).model_dump(by_alias=True)
+
+    # when
+    response = await client.patch("/algorithm/1/move_task", json=move_task_json, headers={"X-CSRF-Token": "1"})
+
+    # then
+    assert response.status_code == 404
+
+
+@pytest.mark.asyncio
 @amt_vcr.use_cassette("tests/fixtures/vcr_cassettes/test_get_algorithm_context.yml")  # type: ignore
 async def test_get_algorithm_context(client: AsyncClient, db: DatabaseTestUtils, mocker: MockFixture) -> None:
     # given
@@ -934,6 +962,26 @@ async def test_download_algorithm_system_card_as_yaml(
 
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/yaml; charset=utf-8"
+
+
+@pytest.mark.asyncio
+async def test_download_system_card_as_algorithm_viewer_is_denied(client: AsyncClient, db: DatabaseTestUtils) -> None:
+    # given: an Algorithm Viewer only has read access to the system card
+    await db.given_sql(get_auth_setup_sql())
+    await db.given(
+        [
+            default_user(),
+            default_organization(),
+            default_algorithm_with_system_card("testalgorithm1"),
+            default_authorization(role_id=6, type="Algorithm", type_id=1),
+        ]
+    )
+
+    # when
+    response = await client.get("/algorithm/1/download")
+
+    # then
+    assert response.status_code == 404
 
 
 @pytest.mark.asyncio

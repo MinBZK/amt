@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import Depends
 
+from amt.core.exceptions import AMTNotFound
 from amt.enums.tasks import Status, TaskType
 from amt.models.algorithm import Algorithm
 from amt.models.task import Task
@@ -57,12 +58,17 @@ class TasksService(BaseService):
             ]
         )
 
+    def _verify_sibling_in_algorithm(self, sibling: Task, algorithm_id: int | None) -> None:
+        if algorithm_id is not None and sibling.algorithm_id != algorithm_id:
+            raise AMTNotFound()
+
     async def move_task(
         self,
         task_id: int | None,
         status_id: int | None,
         previous_sibling_id: int | None = None,
         next_sibling_id: int | None = None,
+        algorithm_id: int | None = None,
     ) -> Task:
         """
         Updates the task with the given task_id
@@ -70,11 +76,14 @@ class TasksService(BaseService):
         :param status_id: the id of the status of the task
         :param previous_sibling_id: the id of the previous sibling of the task or None
         :param next_sibling_id: the id of the next sibling of the task or None
+        :param algorithm_id: when given, the task and its siblings must belong to this algorithm
         :return: the updated task
         """
         if task_id is None or status_id is None:
             raise ValueError("task_id or status_id must not be None")
         task = await self.repository.find_by_id(task_id)
+        if algorithm_id is not None and task.algorithm_id != algorithm_id:
+            raise AMTNotFound()
 
         # update the status for the task (this may not be needed if the status has not changed)
         task.status_id = status_id
@@ -83,13 +92,17 @@ class TasksService(BaseService):
         if previous_sibling_id and next_sibling_id:
             previous_task = await self.repository.find_by_id(previous_sibling_id)
             next_task = await self.repository.find_by_id(next_sibling_id)
+            self._verify_sibling_in_algorithm(previous_task, algorithm_id)
+            self._verify_sibling_in_algorithm(next_task, algorithm_id)
             new_sort_order = previous_task.sort_order + ((next_task.sort_order - previous_task.sort_order) / 2)
             task.sort_order = new_sort_order
         elif previous_sibling_id and not next_sibling_id:
             previous_task = await self.repository.find_by_id(previous_sibling_id)
+            self._verify_sibling_in_algorithm(previous_task, algorithm_id)
             task.sort_order = previous_task.sort_order + 10
         elif not previous_sibling_id and next_sibling_id:
             next_task = await self.repository.find_by_id(next_sibling_id)
+            self._verify_sibling_in_algorithm(next_task, algorithm_id)
             task.sort_order = next_task.sort_order / 2
         else:
             task.sort_order = 10

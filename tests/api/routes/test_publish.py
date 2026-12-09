@@ -131,13 +131,16 @@ async def test_publish_confirm_redirects_without_credentials(client: AsyncClient
 
 
 @pytest.mark.asyncio
-async def test_publish_send_redirects_without_credentials(client: AsyncClient, db: DatabaseTestUtils) -> None:
+async def test_publish_send_redirects_without_credentials(
+    client: AsyncClient, db: DatabaseTestUtils, mocker: MockerFixture
+) -> None:
     # given
     await db.given([default_user(), default_organization(), default_algorithm("testalgorithm1")])
     await db.init_authorizations_and_roles()
+    mocker.patch("amt.middleware.csrf.CookieOnlyCsrfProtect.validate_csrf", new_callable=mocker.AsyncMock)
 
     # when
-    response = await client.get("/algorithm/1/publish/send", follow_redirects=False)
+    response = await client.post("/algorithm/1/publish/send", follow_redirects=False)
 
     # then
     assert response.status_code == 302
@@ -514,6 +517,7 @@ async def test_publish_send_creates_new_publication(
     # given
     await db.given([default_user(), default_organization(), default_algorithm("testalgorithm1")])
     await db.init_authorizations_and_roles()
+    mocker.patch("amt.middleware.csrf.CookieOnlyCsrfProtect.validate_csrf", new_callable=mocker.AsyncMock)
     mocker.patch("amt.core.session_utils.get_algoritmeregister_credentials", return_value=mock_credentials())
 
     mock_result = mocker.Mock()
@@ -521,7 +525,7 @@ async def test_publish_send_creates_new_publication(
     mocker.patch("amt.api.routes.publish.publish_algorithm", return_value=mock_result)
 
     # when
-    response = await client.get("/algorithm/1/publish/send", follow_redirects=False)
+    response = await client.post("/algorithm/1/publish/send", follow_redirects=False)
 
     # then
     assert response.status_code == 200  # Redirect template response
@@ -541,6 +545,7 @@ async def test_publish_send_updates_existing_publication(
         organization_code="RIG",
     )
     await db.given([publication])
+    mocker.patch("amt.middleware.csrf.CookieOnlyCsrfProtect.validate_csrf", new_callable=mocker.AsyncMock)
     mocker.patch("amt.core.session_utils.get_algoritmeregister_credentials", return_value=mock_credentials())
 
     mock_result = mocker.Mock()
@@ -548,7 +553,7 @@ async def test_publish_send_updates_existing_publication(
     mocker.patch("amt.api.routes.publish.update_algorithm", return_value=mock_result)
 
     # when
-    response = await client.get("/algorithm/1/publish/send", follow_redirects=False)
+    response = await client.post("/algorithm/1/publish/send", follow_redirects=False)
 
     # then
     assert response.status_code == 200
@@ -566,11 +571,12 @@ async def test_publish_release(client: AsyncClient, db: DatabaseTestUtils, mocke
         organization_code="RIG",
     )
     await db.given([publication])
+    mocker.patch("amt.middleware.csrf.CookieOnlyCsrfProtect.validate_csrf", new_callable=mocker.AsyncMock)
     mocker.patch("amt.core.session_utils.get_algoritmeregister_credentials", return_value=mock_credentials())
     mocker.patch("amt.api.routes.publish.release_algorithm", return_value=None)
 
     # when
-    response = await client.get("/algorithm/1/release/22222222", follow_redirects=False)
+    response = await client.post("/algorithm/1/release/22222222", follow_redirects=False)
 
     # then
     assert response.status_code == 200
@@ -583,10 +589,11 @@ async def test_publish_release_no_credentials_redirects(
     # given
     await db.given([default_user(), default_organization(), default_algorithm("testalgorithm1")])
     await db.init_authorizations_and_roles()
+    mocker.patch("amt.middleware.csrf.CookieOnlyCsrfProtect.validate_csrf", new_callable=mocker.AsyncMock)
     mocker.patch("amt.core.session_utils.get_algoritmeregister_credentials", return_value=None)
 
     # when
-    response = await client.get("/algorithm/1/release/LARS123", follow_redirects=False)
+    response = await client.post("/algorithm/1/release/LARS123", follow_redirects=False)
 
     # then
     assert response.status_code == 302
@@ -600,13 +607,40 @@ async def test_publish_release_no_publication_raises_not_found(
     # given
     await db.given([default_user(), default_organization(), default_algorithm("testalgorithm1")])
     await db.init_authorizations_and_roles()
+    mocker.patch("amt.middleware.csrf.CookieOnlyCsrfProtect.validate_csrf", new_callable=mocker.AsyncMock)
     mocker.patch("amt.core.session_utils.get_algoritmeregister_credentials", return_value=mock_credentials())
 
     # when
-    response = await client.get("/algorithm/1/release/NONEXISTENT")
+    response = await client.post("/algorithm/1/release/NONEXISTENT")
 
     # then
     assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_publish_release_lars_of_other_publication_raises_not_found(
+    client: AsyncClient, db: DatabaseTestUtils, mocker: MockerFixture
+) -> None:
+    # given
+    await db.given([default_user(), default_organization(), default_algorithm("testalgorithm1")])
+    await db.init_authorizations_and_roles()
+    publication = Publication(
+        last_updated=datetime.datetime.now(tz=None),  # noqa: DTZ005
+        algorithm_id=1,
+        lars="22222222",
+        organization_code="RIG",
+    )
+    await db.given([publication])
+    mocker.patch("amt.middleware.csrf.CookieOnlyCsrfProtect.validate_csrf", new_callable=mocker.AsyncMock)
+    mocker.patch("amt.core.session_utils.get_algoritmeregister_credentials", return_value=mock_credentials())
+    release_mock = mocker.patch("amt.api.routes.publish.release_algorithm", return_value=None)
+
+    # when
+    response = await client.post("/algorithm/1/release/99999999")
+
+    # then
+    assert response.status_code == 404
+    release_mock.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -633,6 +667,31 @@ async def test_preview_with_credentials(client: AsyncClient, db: DatabaseTestUti
     # then
     assert response.status_code == 307
     assert response.headers["location"] == "https://preview.example.com/test"
+
+
+@pytest.mark.asyncio
+async def test_preview_lars_of_other_publication_raises_not_found(
+    client: AsyncClient, db: DatabaseTestUtils, mocker: MockerFixture
+) -> None:
+    # given
+    await db.given([default_user(), default_organization(), default_algorithm("testalgorithm1")])
+    await db.init_authorizations_and_roles()
+    publication = Publication(
+        last_updated=datetime.datetime.now(tz=None),  # noqa: DTZ005
+        algorithm_id=1,
+        lars="33333333",
+        organization_code="RIG",
+    )
+    await db.given([publication])
+    mocker.patch("amt.core.session_utils.get_algoritmeregister_credentials", return_value=mock_credentials())
+    preview_mock = mocker.patch("amt.api.routes.publish.preview_algorithm")
+
+    # when
+    response = await client.get("/algorithm/1/preview/99999999")
+
+    # then
+    assert response.status_code == 404
+    preview_mock.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -833,6 +892,32 @@ async def test_set_organization_with_select_preserves_organisations_list(
     assert len(stored_credentials.organisations) == 2
     assert stored_credentials.organisations[0].value == "org123"
     assert stored_credentials.organisations[1].value == "org456"
+
+
+@pytest.mark.asyncio
+async def test_set_organization_with_unknown_organization_id_is_denied(
+    client: AsyncClient, db: DatabaseTestUtils, mocker: MockerFixture
+) -> None:
+    # given
+    await db.given([default_user(), default_organization(), default_algorithm("testalgorithm1")])
+    await db.init_authorizations_and_roles()
+    mocker.patch("amt.middleware.csrf.CookieOnlyCsrfProtect.validate_csrf", new_callable=mocker.AsyncMock)
+    credentials = mock_credentials_with_organisations()
+    mocker.patch("amt.api.routes.publish.get_algoritmeregister_credentials", return_value=credentials)
+    store_mock = mocker.patch("amt.api.routes.publish.store_algoritmeregister_credentials")
+    client.cookies["fastapi-csrf-token"] = "1"
+
+    # when selecting an organization that is not in the known organizations list
+    response = await client.post(
+        "/algorithm/1/publish/set-organization",
+        json={"organization_id": "evil_org", "organization_name": "Evil Organisation"},
+        headers={"X-CSRF-Token": "1"},
+        follow_redirects=False,
+    )
+
+    # then
+    assert response.status_code == 404
+    store_mock.assert_not_called()
 
 
 @pytest.mark.asyncio

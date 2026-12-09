@@ -317,6 +317,7 @@ async def move_task(
         moved_task.status_id,
         moved_task.previous_sibling_id,
         moved_task.next_sibling_id,
+        algorithm_id=algorithm_id,
     )
 
     algorithm = await get_algorithm_or_error(algorithm_id, algorithms_service, request)
@@ -982,7 +983,7 @@ async def get_model_card(
 
 
 @router.get("/{algorithm_id}/download")
-@permission({AuthorizationResource.ALGORITHM: [AuthorizationVerb.READ]})
+@permission({AuthorizationResource.ALGORITHM_SYSTEMCARD: [AuthorizationVerb.UPDATE]})
 async def download_algorithm_system_card_as_yaml(
     algorithm_id: int,
     request: Request,
@@ -1006,7 +1007,7 @@ async def download_algorithm_system_card_as_yaml(
 
 
 @router.get("/{algorithm_id}/file/{ulid}")
-@permission({AuthorizationResource.ALGORITHM: [AuthorizationVerb.READ]})
+@permission({AuthorizationResource.ALGORITHM_SYSTEMCARD: [AuthorizationVerb.UPDATE]})
 async def get_file(
     request: Request,
     algorithm_id: int,

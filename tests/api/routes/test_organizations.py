@@ -1,3 +1,4 @@
+from urllib.parse import quote
 from uuid import UUID
 
 import pytest
@@ -421,3 +422,19 @@ async def test_organization_editable_rejects_resource_path_of_other_organization
     assert update_response.status_code == 404
     other_organization = await db.get(Organization, "id", 2)
     assert other_organization[0].name == "other organization"  # type: ignore
+
+
+@pytest.mark.asyncio
+async def test_filter_chip_value_is_escaped(client: AsyncClient, db: DatabaseTestUtils) -> None:
+    # given
+    malicious = "<img src=x onerror=alert(1)>"
+    await db.given([default_user(), default_organization()])
+    await db.init_authorizations_and_roles()
+
+    # when
+    response = await client.get(f"/organizations/?active-filter-zz={quote(malicious)}", headers={"HX-Request": "true"})
+
+    # then
+    assert response.status_code == 200
+    assert malicious.encode() not in response.content
+    assert b"&lt;img src=x onerror=alert(1)&gt;" in response.content

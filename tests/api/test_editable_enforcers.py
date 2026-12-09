@@ -8,6 +8,7 @@ from amt.api.editable_enforcers import (
     EditableEnforcerMustHaveMaintainer,
     EditableEnforcerMustHaveMaintainerForLists,
 )
+from amt.core.authorization import AuthorizationVerb
 from amt.core.exceptions import AMTAuthorizationError, AMTRepositoryError
 from amt.models import Authorization, Organization
 from amt.models.authorization import Authorization as AuthorizationModel
@@ -33,10 +34,13 @@ async def test_editable_enforcer_for_organization_in_algorithm(mocker: MockerFix
 
     context = {"user_id": 1, "new_values": {"organization": 2}}
 
+    request = default_fastapi_request()
+    request.state.permissions = {"organization/2/algorithm": [AuthorizationVerb.UPDATE]}
+
     # when/then
     try:
         await editable_enforcer.enforce(
-            request=default_fastapi_request(),
+            request=request,
             editable=resolved_editable,
             editable_context=context,
             edit_mode=EditModes.EDIT,
@@ -45,11 +49,21 @@ async def test_editable_enforcer_for_organization_in_algorithm(mocker: MockerFix
     except AMTAuthorizationError:
         pytest.fail("Unexpected exception raised")
 
+    # when/then - without the target organization's algorithm permission
+    with pytest.raises(AMTAuthorizationError):
+        await editable_enforcer.enforce(
+            request=default_fastapi_request(),
+            editable=resolved_editable,
+            editable_context=context,
+            edit_mode=EditModes.EDIT,
+            services_provider=services_provider,
+        )
+
     # when/then - test authorization error case
     mock_organization_service.find_by_id_and_user_id.side_effect = AMTRepositoryError("Not found")
     with pytest.raises(AMTAuthorizationError):
         await editable_enforcer.enforce(
-            request=default_fastapi_request(),
+            request=request,
             editable=resolved_editable,
             editable_context=context,
             edit_mode=EditModes.EDIT,
