@@ -12,12 +12,73 @@ from amt.api.editable import (
     get_resolved_editables,
     save_editable,
 )
-from amt.api.editable_classes import EditModes, FormState, ResolvedEditable
-from amt.core.authorization import AuthorizationType, get_user
-from amt.core.exceptions import AMTError
+from amt.api.editable_classes import Editable, EditModes, FormState, ResolvedEditable
+from amt.core.authorization import AuthorizationResource, AuthorizationType, AuthorizationVerb, get_user
+from amt.core.exceptions import AMTError, AMTPermissionDenied
 from amt.models import User
 from amt.schema.webform_classes import WebFormOption
+from amt.services.authorization import AuthorizationsService
 from amt.services.services_provider import ServicesProvider
+
+SCOPE_AUTHORIZATION_TYPES: dict[str, AuthorizationType] = {
+    "algorithm_id": AuthorizationType.ALGORITHM,
+    "organization_id": AuthorizationType.ORGANIZATION,
+}
+
+SCOPE_MEMBER_RESOURCES: dict[str, AuthorizationResource] = {
+    "algorithm_id": AuthorizationResource.ALGORITHM_MEMBER,
+    "organization_id": AuthorizationResource.ORGANIZATION_MEMBER,
+}
+
+
+async def find_matching_editable_in_scope(
+    request: Request,
+    full_resource_path: str,
+    scope: dict[str, str | int],
+    services_provider: ServicesProvider,
+) -> tuple[Editable, dict[str, str | Any]]:
+    """
+    Finds the editable for the given full_resource_path and verifies the path stays within the scope that was
+    authorized on the route, f.e. {'algorithm_id': 1}. Permissions are checked on the route path, so a
+    full_resource_path pointing to another resource must be rejected.
+    """
+    matched_editable, extracted_context_variables = find_matching_editable(full_resource_path)
+    for key, value in extracted_context_variables.items():
+        if key == "index":
+            continue
+        if key in scope:
+            if str(value) != str(scope[key]):
+                raise AMTPermissionDenied()
+        elif key == "authorization_id":
+            await verify_authorization_in_scope(request, value, scope, services_provider)
+        else:
+            raise AMTPermissionDenied()
+    return matched_editable, extracted_context_variables
+
+
+async def verify_authorization_in_scope(
+    request: Request, authorization_id: str, scope: dict[str, str | int], services_provider: ServicesProvider
+) -> None:
+    """
+    Verifies the authorization belongs to the route resource and that the user may update its members, the route
+    only checks permissions on the resource itself.
+    """
+    if not (authorization_id.isascii() and authorization_id.isdigit()):
+        raise AMTPermissionDenied()
+    permissions: dict[str, list[str]] = getattr(request.state, "permissions", {})
+    if not any(
+        AuthorizationVerb.UPDATE in permissions.get(resource.format_map(scope), [])
+        for key, resource in SCOPE_MEMBER_RESOURCES.items()
+        if key in scope
+    ):
+        raise AMTPermissionDenied()
+    authorization = await (await services_provider.get(AuthorizationsService)).get_by_id(int(authorization_id))
+    if authorization is None or not any(
+        authorization.type == authorization_type and str(authorization.type_id) == str(scope[key])
+        for key, authorization_type in SCOPE_AUTHORIZATION_TYPES.items()
+        if key in scope
+    ):
+        raise AMTPermissionDenied()
 
 
 async def update_handler(  # noqa: C901
@@ -34,7 +95,9 @@ async def update_handler(  # noqa: C901
     current_state = FormState.from_string(current_state_str)
     context: dict[str, Any] = {}
 
-    matched_editable, extracted_context_variables = find_matching_editable(full_resource_path)
+    matched_editable, extracted_context_variables = await find_matching_editable_in_scope(
+        request, full_resource_path, context_variables, services_provider
+    )
     context_variables.update(extracted_context_variables)
     resolved_editable = get_resolved_editable(matched_editable, context_variables, True)
     editable = await enrich_editable(

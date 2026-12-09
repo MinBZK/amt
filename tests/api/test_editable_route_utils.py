@@ -2,10 +2,15 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from amt.api.editable_classes import EditModes, ResolvedEditable
-from amt.api.editable_route_utils import create_editable_for_role, get_user_id_or_error, update_handler
+from amt.api.editable_route_utils import (
+    create_editable_for_role,
+    find_matching_editable_in_scope,
+    get_user_id_or_error,
+    update_handler,
+)
 from amt.core.authorization import AuthorizationType
-from amt.core.exceptions import AMTError
-from amt.models import User
+from amt.core.exceptions import AMTError, AMTPermissionDenied
+from amt.models import Authorization, User
 from amt.schema.webform_classes import WebFormOption
 from fastapi import Request
 from fastapi.templating import Jinja2Templates
@@ -292,3 +297,110 @@ async def test_update_handler_with_converter(mocker: MockerFixture) -> None:
     mock_converter.view.assert_called_once()
     assert mock_editable.value == "converted value"
     mock_templates.TemplateResponse.assert_called_once()
+
+
+def services_provider_with_authorization(authorization: Authorization | None) -> MagicMock:
+    authorizations_service = MagicMock()
+    authorizations_service.get_by_id = AsyncMock(return_value=authorization)
+    services_provider = MagicMock()
+    services_provider.get = AsyncMock(return_value=authorizations_service)
+    return services_provider
+
+
+def request_with_permissions(permissions: dict[str, list[str]]) -> MagicMock:
+    request = MagicMock()
+    request.state.permissions = permissions
+    return request
+
+
+ORGANIZATION_MEMBER_UPDATE = {"organization/1/member": ["Update"]}
+
+
+@pytest.mark.asyncio
+async def test_find_matching_editable_in_scope_same_resource() -> None:
+    editable, context_variables = await find_matching_editable_in_scope(
+        MagicMock(), "algorithm/1/system_card/owners[0]", {"algorithm_id": 1}, MagicMock()
+    )
+
+    assert editable.full_resource_path == "algorithm/{algorithm_id}/system_card/owners[*]"
+    assert context_variables == {"algorithm_id": "1", "index": "0"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("full_resource_path", "scope"),
+    [
+        ("algorithm/2/name", {"algorithm_id": 1}),
+        ("organization/2/name", {"organization_id": 1}),
+        ("organization/1/name", {"algorithm_id": 1}),
+        ("algorithm/1/name", {"organization_id": 1}),
+        ("authorization/abc/role_id", {"algorithm_id": 1}),
+        ("authorization/²/role_id", {"algorithm_id": 1}),
+    ],
+)
+async def test_find_matching_editable_in_scope_other_resource(
+    full_resource_path: str, scope: dict[str, str | int]
+) -> None:
+    with pytest.raises(AMTPermissionDenied):
+        await find_matching_editable_in_scope(
+            request_with_permissions({"algorithm/1/user": ["Update"], **ORGANIZATION_MEMBER_UPDATE}),
+            full_resource_path,
+            scope,
+            MagicMock(),
+        )
+
+
+@pytest.mark.asyncio
+async def test_find_matching_editable_in_scope_authorization_in_scope() -> None:
+    authorization = Authorization(type=AuthorizationType.ORGANIZATION, type_id=1)
+
+    _, context_variables = await find_matching_editable_in_scope(
+        request_with_permissions(ORGANIZATION_MEMBER_UPDATE),
+        "authorization/5/role_id",
+        {"organization_id": 1},
+        services_provider_with_authorization(authorization),
+    )
+
+    assert context_variables == {"authorization_id": "5"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "authorization",
+    [
+        None,
+        Authorization(type=AuthorizationType.ORGANIZATION, type_id=2),
+        Authorization(type=AuthorizationType.ALGORITHM, type_id=1),
+    ],
+)
+async def test_find_matching_editable_in_scope_authorization_out_of_scope(authorization: Authorization | None) -> None:
+    with pytest.raises(AMTPermissionDenied):
+        await find_matching_editable_in_scope(
+            request_with_permissions(ORGANIZATION_MEMBER_UPDATE),
+            "authorization/5/role_id",
+            {"organization_id": 1},
+            services_provider_with_authorization(authorization),
+        )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "permissions",
+    [
+        {},
+        {"organization/1/member": ["List"]},
+        {"organization/2/member": ["Update"]},
+    ],
+)
+async def test_find_matching_editable_in_scope_authorization_requires_member_update(
+    permissions: dict[str, list[str]],
+) -> None:
+    authorization = Authorization(type=AuthorizationType.ORGANIZATION, type_id=1)
+
+    with pytest.raises(AMTPermissionDenied):
+        await find_matching_editable_in_scope(
+            request_with_permissions(permissions),
+            "authorization/5/role_id",
+            {"organization_id": 1},
+            services_provider_with_authorization(authorization),
+        )

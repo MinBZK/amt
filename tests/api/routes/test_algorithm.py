@@ -15,7 +15,7 @@ from amt.api.update_utils import set_path
 from amt.core.config import get_settings
 from amt.core.exceptions import AMTError
 from amt.enums.tasks import TaskType
-from amt.models import Algorithm
+from amt.models import Algorithm, Authorization
 from amt.repositories.users import UsersRepository
 from amt.schema.measure import MeasureTask
 from amt.schema.task import MovedTask
@@ -39,7 +39,7 @@ from tests.constants import (
     default_task,
     default_user,
 )
-from tests.database_test_utils import DatabaseTestUtils
+from tests.database_test_utils import DatabaseTestUtils, get_auth_setup_sql
 
 
 @pytest.mark.asyncio
@@ -1321,3 +1321,184 @@ async def test_remove_algorithm_member(client: AsyncClient, db: DatabaseTestUtil
     assert response.status_code == 200
     assert "hx-redirect" in response.headers
     assert response.headers["hx-redirect"] == "/algorithm/1/members"
+
+
+@pytest.mark.asyncio
+async def test_algorithm_editable_rejects_resource_path_of_other_algorithm(
+    client: AsyncClient, mocker: MockFixture, db: DatabaseTestUtils
+) -> None:
+    # given the user is only authorized for algorithm 1
+    await db.given(
+        [
+            default_user(),
+            default_organization(),
+            default_organization(name="other organization", slug="other-organization"),
+            default_algorithm("testalgorithm1"),
+            default_algorithm("otheralgorithm", organization_id=2),
+        ]
+    )
+    await db.init_authorizations_and_roles()
+    client.cookies["fastapi-csrf-token"] = "1"
+    mocker.patch("amt.middleware.csrf.CookieOnlyCsrfProtect.validate_csrf", new_callable=mocker.AsyncMock)
+
+    # when
+    edit_response = await client.get("/algorithm/1/edit?full_resource_path=algorithm/2/name")
+    cancel_response = await client.get("/algorithm/1/cancel?full_resource_path=algorithm/2/name")
+    update_response = await client.put(
+        "/algorithm/1/update?full_resource_path=algorithm/2/name",
+        json={"name": "Hijacked"},
+        headers={"X-CSRF-Token": "1"},
+    )
+
+    # then
+    assert edit_response.status_code == 404
+    assert cancel_response.status_code == 404
+    assert update_response.status_code == 404
+    other_algorithm = (await db.get(Algorithm, "id", 2))[0]
+    assert other_algorithm.name == "otheralgorithm"  # type: ignore
+
+
+@pytest.mark.asyncio
+async def test_algorithm_editable_rejects_authorization_of_other_algorithm(
+    client: AsyncClient, mocker: MockFixture, db: DatabaseTestUtils
+) -> None:
+    # given an authorization (id 3) on an algorithm the user has no access to
+    other_user_id = "a1b2c3d4-0000-4000-8000-000000000001"
+    await db.given(
+        [
+            default_user(),
+            default_user(id=other_user_id, name="other user"),
+            default_organization(),
+            default_algorithm("testalgorithm1"),
+            default_algorithm("otheralgorithm"),
+        ]
+    )
+    await db.init_authorizations_and_roles()
+    await db.given([default_authorization(user_id=other_user_id, role_id=4, type="Algorithm", type_id=2)])
+    client.cookies["fastapi-csrf-token"] = "1"
+    mocker.patch("amt.middleware.csrf.CookieOnlyCsrfProtect.validate_csrf", new_callable=mocker.AsyncMock)
+
+    # when
+    response = await client.put(
+        "/algorithm/1/update?full_resource_path=authorization/3/role_id",
+        json={"role_id": "6"},
+        headers={"X-CSRF-Token": "1"},
+    )
+
+    # then
+    assert response.status_code == 404
+    authorization = (await db.get(Authorization, "id", 3))[0]
+    assert authorization.role_id == 4  # type: ignore
+
+
+@pytest.mark.asyncio
+async def test_algorithm_maintainer_can_change_member_roles(
+    client: AsyncClient, mocker: MockFixture, db: DatabaseTestUtils
+) -> None:
+    # given the user is an Algorithm Maintainer (role 4) of algorithm 1, authorization 3 is an Algorithm Member
+    member_id = "a1b2c3d4-0000-4000-8000-000000000001"
+    await db.given(
+        [
+            default_user(),
+            default_user(id=member_id, name="member"),
+            default_organization(),
+            default_algorithm("testalgorithm1"),
+        ]
+    )
+    await db.given_sql(get_auth_setup_sql())
+    await db.given(
+        [
+            default_authorization(role_id=1, type="Organization", type_id=1),
+            default_authorization(role_id=4, type="Algorithm", type_id=1),
+            default_authorization(user_id=member_id, role_id=5, type="Algorithm", type_id=1),
+        ]
+    )
+    client.cookies["fastapi-csrf-token"] = "1"
+    mocker.patch("amt.middleware.csrf.CookieOnlyCsrfProtect.validate_csrf", new_callable=mocker.AsyncMock)
+
+    # when
+    edit_response = await client.get("/algorithm/1/edit?full_resource_path=authorization/3/role_id")
+    update_response = await client.put(
+        "/algorithm/1/update?full_resource_path=authorization/3/role_id",
+        json={"role_id": "6"},
+        headers={"X-CSRF-Token": "1", "X-Current-State": "SAVE"},
+    )
+
+    # then
+    assert edit_response.status_code == 200
+    assert update_response.status_code == 200
+    authorization = (await db.get(Authorization, "id", 3))[0]
+    assert authorization.role_id == 6  # type: ignore
+
+
+@pytest.mark.asyncio
+async def test_algorithm_member_cannot_change_member_roles(
+    client: AsyncClient, mocker: MockFixture, db: DatabaseTestUtils
+) -> None:
+    # given the user is an Algorithm Member (role 5) of algorithm 1, authorization 2 is their own
+    maintainer_id = "a1b2c3d4-0000-4000-8000-000000000001"
+    await db.given(
+        [
+            default_user(),
+            default_user(id=maintainer_id, name="maintainer"),
+            default_organization(),
+            default_algorithm("testalgorithm1"),
+        ]
+    )
+    await db.given_sql(get_auth_setup_sql())
+    await db.given(
+        [
+            default_authorization(role_id=2, type="Organization", type_id=1),
+            default_authorization(role_id=5, type="Algorithm", type_id=1),
+            default_authorization(user_id=maintainer_id, role_id=4, type="Algorithm", type_id=1),
+        ]
+    )
+    client.cookies["fastapi-csrf-token"] = "1"
+    mocker.patch("amt.middleware.csrf.CookieOnlyCsrfProtect.validate_csrf", new_callable=mocker.AsyncMock)
+
+    # when
+    edit_response = await client.get("/algorithm/1/edit?full_resource_path=authorization/2/role_id")
+    update_response = await client.put(
+        "/algorithm/1/update?full_resource_path=authorization/2/role_id",
+        json={"role_id": "4"},
+        headers={"X-CSRF-Token": "1", "X-Current-State": "SAVE"},
+    )
+
+    # then
+    assert edit_response.status_code == 404
+    assert update_response.status_code == 404
+    authorization = (await db.get(Authorization, "id", 2))[0]
+    assert authorization.role_id == 5  # type: ignore
+
+
+@pytest.mark.asyncio
+async def test_organization_name_is_escaped_in_organization_select(client: AsyncClient, db: DatabaseTestUtils) -> None:
+    # given
+    malicious_name = "<img src=x onerror=alert(1)>"
+    await db.given([default_user(), default_organization(name=malicious_name), default_algorithm("testalgorithm1")])
+    await db.init_authorizations_and_roles()
+
+    # when
+    response = await client.get("/algorithm/1/edit?full_resource_path=algorithm/1/organization")
+
+    # then
+    assert response.status_code == 200
+    assert malicious_name.encode() not in response.content
+    assert b"&lt;img src=x onerror=alert(1)&gt;" in response.content
+
+
+@pytest.mark.asyncio
+async def test_algorithm_name_is_not_executed_as_script(client: AsyncClient, db: DatabaseTestUtils) -> None:
+    # given
+    malicious_name = "x');alert(1);//<script>alert(2)</script>"
+    await db.given([default_user(), default_organization(), default_algorithm(malicious_name)])
+    await db.init_authorizations_and_roles()
+
+    # when
+    response = await client.get("/algorithm/1/details")
+
+    # then
+    assert response.status_code == 200
+    assert b"<script>alert(2)</script>" not in response.content
+    assert b"x');alert(1)" not in response.content
+    assert b"amt.download_as_yaml(this.dataset.algorithmId, this.dataset.algorithmName)" in response.content

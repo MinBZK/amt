@@ -29,7 +29,7 @@
                     {% if not loop.last %}<br />{% endif %}
                 {% endfor %}
             {% else %}
-                {{ nested_value(obj, relative_resource_path) | safe }}
+                {{ nested_value(obj, relative_resource_path) }}
             {% endif %}
             {% if has_permission %}{{ edit_link(base_href, full_resource_path) }}{% endif %}
         </div>
@@ -49,7 +49,7 @@
                 <span class="rvo-tag rvo-tag--with-icon rvo-tag--active rvo-tag--success">
                     <span class="utrecht-icon rvo-icon rvo-icon-bevestiging rvo-icon--lg"
                           role="img"></span>
-                    {{ nested_enum_value(obj, relative_resource_path, language).display_value | safe }}
+                    {{ nested_enum_value(obj, relative_resource_path, language).display_value }}
                 </span>
                 {% if has_permission %}{{ edit_link(base_href, full_resource_path) }}{% endif %}
             {% else %}
@@ -64,7 +64,7 @@
         {% set value = value.display_value %}
     {% endif %}
     {% if key == "uri" or key == "link" or key == "upl" %}
-        <a class="rvo-link rvo-link--normal" href="{{ value }}">{{ value }}</a>
+        <a class="rvo-link rvo-link--normal" href="{{ value | safe_url }}">{{ value }}</a>
     {% elif key == "oin" %}
         <a class="rvo-link rvo-link--normal"
            href="https://oinregister.logius.nl/oin-register/{{ value }}">{{ value }}</a>
@@ -74,7 +74,9 @@
         <a class="rvo-link rvo-link--normal"
            href="https://task-registry.rijksapp.nl/urns/?version=latest&urn={{ value }}">{{ value }}</a>
     {% elif value is string and value.startswith("http") %}
-        <a href="{{ value }}" target="_blank" rel="noopener noreferrer">{{ value }}</a>
+        <a href="{{ value | safe_url }}"
+           target="_blank"
+           rel="noopener noreferrer">{{ value }}</a>
     {% elif value is iterable and value is not string %}
         {{ value|join(", ") }}
     {% else %}
@@ -183,7 +185,7 @@
                 {% for e in editable_object.form_options %}
                     <option value="{{ e.value }}"
                             {% if e.value == editable_object.value.value|string %}selected="selected"{% endif %}>
-                        {{ e.display_value | safe }}
+                        {{ e.display_value }}
                     </option>
                 {% endfor %}
             </select>
@@ -197,7 +199,7 @@
                 {% for option in nested_enum(editable_object.resource_object, editable_object.relative_resource_path, language) %}
                     <option value="{{ option.value }}"
                             {% if option.value == value %}selected="selected"{% endif %}>
-                        {{ option.display_value | safe }}
+                        {{ option.display_value }}
                     </option>
                 {% endfor %}
             </select>
@@ -220,7 +222,7 @@
                                type="checkbox"
                                {% if option.value is equal_or_includes(value) %}checked="checked"{% endif %}
                                value="{{ option.value }}" />
-                        {{ option.display_value | safe }}
+                        {{ option.display_value }}
                     </label>
                 </div>
             {% endfor %}

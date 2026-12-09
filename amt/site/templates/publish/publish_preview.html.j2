@@ -113,7 +113,7 @@
                                 <c-td>{% trans %}Website{% endtrans %}</c-td>
                                 <c-td>
                                     {% if publication_model.website %}
-                                        <c-link href="{{ publication_model.website }}">
+                                        <c-link href="{{ publication_model.website | safe_url }}">
                                             {{ publication_model.website }}
                                         </c-link>
                                     {% else %}
@@ -125,7 +125,7 @@
                                 <c-td>{% trans %}URL{% endtrans %}</c-td>
                                 <c-td>
                                     {% if publication_model.url %}
-                                        <c-link href="{{ publication_model.url }}">
+                                        <c-link href="{{ publication_model.url | safe_url }}">
                                             {{ publication_model.url }}
                                         </c-link>
                                     {% else %}
@@ -189,7 +189,7 @@
                                     {% if publication_model.lawful_basis_grouping %}
                                         {% for lawful_basis in publication_model.lawful_basis_grouping %}
                                             {{ lawful_basis.title }}:
-                                            <c-link href="{{ lawful_basis.link }}">
+                                            <c-link href="{{ lawful_basis.link | safe_url }}">
                                                 {{ lawful_basis.link }}
                                             </c-link>
                                             </br>
@@ -205,7 +205,7 @@
                                 </c-td>
                                 <c-td>
                                     {% if publication_model.process_index_url %}
-                                        <c-link href="{{ publication_model.process_index_url }}">
+                                        <c-link href="{{ publication_model.process_index_url | safe_url }}">
                                             {{ publication_model.process_index_url }}
                                         </c-link>
                                     {% else %}
@@ -231,7 +231,7 @@
                                             {{ impacttoets.title }}
                                             {% if impacttoets.link %}
                                                 :
-                                                <c-link href="{{ impacttoets.link }}">
+                                                <c-link href="{{ impacttoets.link | safe_url }}">
                                                     {{ impacttoets.link }}
                                                 </c-link>
                                             {% endif %}
@@ -266,7 +266,7 @@
                                     {% if publication_model.source_data_grouping %}
                                         {% for source in publication_model.source_data_grouping %}
                                             {{ source.title }}:
-                                            <c-link href="{{ source.link }}">
+                                            <c-link href="{{ source.link | safe_url }}">
                                                 {{ source.link }}
                                             </c-link>
                                             </br>
@@ -298,7 +298,7 @@
                                 </c-td>
                                 <c-td>
                                     {% if publication_model.publiccode %}
-                                        <c-link href="{{ publication_model.publiccode }}">
+                                        <c-link href="{{ publication_model.publiccode | safe_url }}">
                                             {{ publication_model.publiccode }}
                                         </c-link>
                                     {% else %}

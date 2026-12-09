@@ -1,7 +1,7 @@
 from uuid import UUID
 
 import pytest
-from amt.models import Authorization
+from amt.models import Authorization, Organization
 from httpx import AsyncClient
 from pytest_mock import MockFixture
 
@@ -386,3 +386,38 @@ async def test_get_users_allowed_via_default_permission(
 
     # then the default ORGANIZATIONS:LIST permission allows it
     assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_organization_editable_rejects_resource_path_of_other_organization(
+    client: AsyncClient, mocker: MockFixture, db: DatabaseTestUtils
+) -> None:
+    # given the user is only authorized for organization 1
+    await db.given(
+        [
+            default_user(),
+            default_organization(),
+            default_organization(name="other organization", slug="other-organization"),
+        ]
+    )
+    await db.init_authorizations_and_roles()
+    client.cookies["fastapi-csrf-token"] = "1"
+    mocker.patch("amt.api.routes.organizations.get_user", return_value=default_auth_user())
+    mocker.patch("amt.middleware.csrf.CookieOnlyCsrfProtect.validate_csrf", new_callable=mocker.AsyncMock)
+
+    # when
+    base = "/organizations/default-organization"
+    edit_response = await client.get(f"{base}/edit?full_resource_path=organization/2/name")
+    cancel_response = await client.get(f"{base}/cancel?full_resource_path=organization/2/name")
+    update_response = await client.put(
+        f"{base}/update?full_resource_path=organization/2/name",
+        json={"name": "Hijacked"},
+        headers={"X-CSRF-Token": "1"},
+    )
+
+    # then
+    assert edit_response.status_code == 404
+    assert cancel_response.status_code == 404
+    assert update_response.status_code == 404
+    other_organization = await db.get(Organization, "id", 2)
+    assert other_organization[0].name == "other organization"  # type: ignore

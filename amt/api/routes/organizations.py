@@ -10,13 +10,17 @@ from amt.api.deps import templates
 from amt.api.editable import (
     Editables,
     enrich_editable,
-    find_matching_editable,
     get_resolved_editable,
     get_resolved_editables,
 )
 from amt.api.editable_classes import EditModes, ResolvedEditable
 from amt.api.editable_enforcers import EditableEnforcerMustHaveMaintainer
-from amt.api.editable_route_utils import create_editable_for_role, get_user_id_or_error, update_handler
+from amt.api.editable_route_utils import (
+    create_editable_for_role,
+    find_matching_editable_in_scope,
+    get_user_id_or_error,
+    update_handler,
+)
 from amt.api.forms.organization import get_organization_form
 from amt.api.group_by_category import get_localized_group_by_categories
 from amt.api.lifecycles import get_localized_lifecycles
@@ -284,7 +288,9 @@ async def get_organization_edit(
     organization = await get_organization_or_error(organizations_service, request, organization_slug)
     user_id = get_user_id_or_error(request)
     context_variables: dict[str, Any] = {"organization": organization}
-    matched_editable, extracted_context_variables = find_matching_editable(full_resource_path)
+    matched_editable, extracted_context_variables = await find_matching_editable_in_scope(
+        request, full_resource_path, {"organization_id": organization.id}, services_provider
+    )
     context_variables.update(extracted_context_variables)
     resolved_editable = get_resolved_editable(matched_editable, context_variables, False)
     editable = await enrich_editable(
@@ -317,7 +323,9 @@ async def get_organization_cancel(
 
     user_id = get_user_id_or_error(request)
     context_variables: dict[str, Any] = {"organization": organization}
-    matched_editable, extracted_context_variables = find_matching_editable(full_resource_path)
+    matched_editable, extracted_context_variables = await find_matching_editable_in_scope(
+        request, full_resource_path, {"organization_id": organization.id}, services_provider
+    )
     context_variables.update(extracted_context_variables)
     resolved_editable = get_resolved_editable(matched_editable, context_variables, False)
     editable = await enrich_editable(

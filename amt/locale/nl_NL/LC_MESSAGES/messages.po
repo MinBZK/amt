@@ -61,9 +61,10 @@ msgstr "Rol"
 msgid "Lifecycle"
 msgstr "Levenscyclus"
 
+# Contains a zero-width space (U+200B) so the label can wrap.
 #: amt/api/lifecycles.py:23
 msgid "Organizational Responsibilities"
-msgstr "Organisatie&#x200B;verantwoordelijkheden"
+msgstr "Organisatie​verantwoordelijkheden"
 
 #: amt/api/lifecycles.py:24
 msgid "Problem Analysis"

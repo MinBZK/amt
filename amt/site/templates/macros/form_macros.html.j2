@@ -76,7 +76,9 @@
         {% if permission(permission_path, "Update", permissions) == True %}
             <td class="rvo-table-cell">
                 <span class="rvo-link rvo-link--hover rvo-link--with-icon amt-edit-link"
-                      onclick="amt.openConfirmModal('{% trans %}Remove member{% endtrans %} {{ user.name }}','{% trans %}Are you sure you want to remove {% endtrans %} {{ user.name }}{% trans %}?{% endtrans %}', 'hx-delete','{{ base_href }}/members/{{ user.id }}')"
+                      data-title="{% trans %}Remove member{% endtrans %} {{ user.name }}"
+                      data-content="{% trans %}Are you sure you want to remove {% endtrans %} {{ user.name }}{% trans %}?{% endtrans %}"
+                      onclick="amt.openConfirmModal(this.dataset.title, this.dataset.content, 'hx-delete','{{ base_href }}/members/{{ user.id }}')"
                       style="cursor: pointer;
                              vertical-align: top">
                     <span class="utrecht-icon rvo-icon rvo-icon-verwijderen rvo-icon--md rvo-icon--hemelblauw"
@@ -157,7 +159,7 @@
                 {% for option in field.options %}
                     <option value="{{ option.value }}"
                             {% if option.value == field.default_value %}selected=""{% endif %}>
-                        {{ option.display_value | safe }}
+                        {{ option.display_value }}
                     </option>
                 {% endfor %}
             </select>

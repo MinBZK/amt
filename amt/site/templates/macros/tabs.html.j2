@@ -29,7 +29,9 @@
                     <div class="dropdown-underlay" onclick="amt.hide_download_dropdown()"></div>
                     <div class="dropdown-content"
                          id="dropdown-content"
-                         onclick="amt.download_as_yaml('{{ algorithm.id }}', '{{ algorithm.name }}')">
+                         data-algorithm-id="{{ algorithm.id }}"
+                         data-algorithm-name="{{ algorithm.name }}"
+                         onclick="amt.download_as_yaml(this.dataset.algorithmId, this.dataset.algorithmName)">
                         <a>{% trans %}Download as YAML{% endtrans %}</a>
                     </div>
                 </div>

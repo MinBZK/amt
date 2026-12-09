@@ -140,6 +140,20 @@ def sanitize_html_id(input_string: str) -> str:
     return sanitized_id
 
 
+SAFE_URL_PATTERN = re.compile(r"^(https?://|mailto:)", re.IGNORECASE)
+
+
+def safe_url(value: object) -> str:
+    """
+    Returns the value if it is an http(s) or mailto URL, otherwise '#'. Use this for every href that
+    contains user input, autoescaping does not prevent 'javascript:' URLs.
+    """
+    if not isinstance(value, str):
+        return "#"
+    stripped = value.strip()
+    return stripped if SAFE_URL_PATTERN.match(stripped) else "#"
+
+
 templates = LocaleJinja2Templates(
     directory="amt/site/templates/", context_processors=[custom_context_processor], undefined=get_undefined_behaviour()
 )
@@ -148,6 +162,7 @@ templates.env.filters.update(  # pyright: ignore [reportUnknownMemberType, repor
         "format_datetime": format_datetime,
         "format_timedelta": format_timedelta,
         "time_ago": time_ago,
+        "safe_url": safe_url,
     }
 )
 templates.env.globals.update(  # pyright: ignore [reportUnknownMemberType, reportCallIssue]
