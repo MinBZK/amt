@@ -335,6 +335,7 @@ async def test_find_matching_editable_in_scope_same_resource() -> None:
         ("organization/1/name", {"algorithm_id": 1}),
         ("algorithm/1/name", {"organization_id": 1}),
         ("authorization/abc/role_id", {"algorithm_id": 1}),
+        ("authorization/²/role_id", {"algorithm_id": 1}),
     ],
 )
 async def test_find_matching_editable_in_scope_other_resource(

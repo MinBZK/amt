@@ -60,9 +60,10 @@ async def verify_authorization_in_scope(
     request: Request, authorization_id: str, scope: dict[str, str | int], services_provider: ServicesProvider
 ) -> None:
     """
-    The route only checks permissions on the resource itself, changing a member role requires member update rights.
+    Verifies the authorization belongs to the route resource and that the user may update its members, the route
+    only checks permissions on the resource itself.
     """
-    if not authorization_id.isdigit():
+    if not (authorization_id.isascii() and authorization_id.isdigit()):
         raise AMTPermissionDenied()
     permissions: dict[str, list[str]] = getattr(request.state, "permissions", {})
     if not any(

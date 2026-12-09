@@ -49,7 +49,7 @@
                 <span class="rvo-tag rvo-tag--with-icon rvo-tag--active rvo-tag--success">
                     <span class="utrecht-icon rvo-icon rvo-icon-bevestiging rvo-icon--lg"
                           role="img"></span>
-                    {{ nested_enum_value(obj, relative_resource_path, language).display_value | safe }}
+                    {{ nested_enum_value(obj, relative_resource_path, language).display_value }}
                 </span>
                 {% if has_permission %}{{ edit_link(base_href, full_resource_path) }}{% endif %}
             {% else %}

@@ -1392,6 +1392,46 @@ async def test_algorithm_editable_rejects_authorization_of_other_algorithm(
 
 
 @pytest.mark.asyncio
+async def test_algorithm_maintainer_can_change_member_roles(
+    client: AsyncClient, mocker: MockFixture, db: DatabaseTestUtils
+) -> None:
+    # given the user is an Algorithm Maintainer (role 4) of algorithm 1, authorization 3 is an Algorithm Member
+    member_id = "a1b2c3d4-0000-4000-8000-000000000001"
+    await db.given(
+        [
+            default_user(),
+            default_user(id=member_id, name="member"),
+            default_organization(),
+            default_algorithm("testalgorithm1"),
+        ]
+    )
+    await db.given_sql(get_auth_setup_sql())
+    await db.given(
+        [
+            default_authorization(role_id=1, type="Organization", type_id=1),
+            default_authorization(role_id=4, type="Algorithm", type_id=1),
+            default_authorization(user_id=member_id, role_id=5, type="Algorithm", type_id=1),
+        ]
+    )
+    client.cookies["fastapi-csrf-token"] = "1"
+    mocker.patch("amt.middleware.csrf.CookieOnlyCsrfProtect.validate_csrf", new_callable=mocker.AsyncMock)
+
+    # when
+    edit_response = await client.get("/algorithm/1/edit?full_resource_path=authorization/3/role_id")
+    update_response = await client.put(
+        "/algorithm/1/update?full_resource_path=authorization/3/role_id",
+        json={"role_id": "6"},
+        headers={"X-CSRF-Token": "1", "X-Current-State": "SAVE"},
+    )
+
+    # then
+    assert edit_response.status_code == 200
+    assert update_response.status_code == 200
+    authorization = (await db.get(Authorization, "id", 3))[0]
+    assert authorization.role_id == 6  # type: ignore
+
+
+@pytest.mark.asyncio
 async def test_algorithm_member_cannot_change_member_roles(
     client: AsyncClient, mocker: MockFixture, db: DatabaseTestUtils
 ) -> None:
