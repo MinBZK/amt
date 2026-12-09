@@ -29,7 +29,7 @@
                     {% if not loop.last %}<br />{% endif %}
                 {% endfor %}
             {% else %}
-                {{ nested_value(obj, relative_resource_path) | safe }}
+                {{ nested_value(obj, relative_resource_path) }}
             {% endif %}
             {% if has_permission %}{{ edit_link(base_href, full_resource_path) }}{% endif %}
         </div>
@@ -64,7 +64,7 @@
         {% set value = value.display_value %}
     {% endif %}
     {% if key == "uri" or key == "link" or key == "upl" %}
-        <a class="rvo-link rvo-link--normal" href="{{ value }}">{{ value }}</a>
+        <a class="rvo-link rvo-link--normal" href="{{ value | safe_url }}">{{ value }}</a>
     {% elif key == "oin" %}
         <a class="rvo-link rvo-link--normal"
            href="https://oinregister.logius.nl/oin-register/{{ value }}">{{ value }}</a>
@@ -74,7 +74,9 @@
         <a class="rvo-link rvo-link--normal"
            href="https://task-registry.rijksapp.nl/urns/?version=latest&urn={{ value }}">{{ value }}</a>
     {% elif value is string and value.startswith("http") %}
-        <a href="{{ value }}" target="_blank" rel="noopener noreferrer">{{ value }}</a>
+        <a href="{{ value | safe_url }}"
+           target="_blank"
+           rel="noopener noreferrer">{{ value }}</a>
     {% elif value is iterable and value is not string %}
         {{ value|join(", ") }}
     {% else %}

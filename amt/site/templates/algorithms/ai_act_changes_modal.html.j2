@@ -56,7 +56,8 @@
 {% endif %}
 <div class="margin-top-large">
     <button class="utrecht-button utrecht-button--primary-action utrecht-button--rvo-md"
-            onclick="amt.updateFormStateAndSubmit('{{ new_values["form-id"] }}','CONFIRM_SAVE'); amt.closeAndResetDynamicModal('modal'); return false;">
+            data-form-id="{{ new_values["form-id"] }}"
+            onclick="amt.updateFormStateAndSubmit(this.dataset.formId,'CONFIRM_SAVE'); amt.closeAndResetDynamicModal('modal'); return false;">
         {% trans %}Apply changes{% endtrans %}
     </button>
 </div>

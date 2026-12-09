@@ -220,10 +220,11 @@ export function openConfirmModal(
     const clone: Node = (template as HTMLTemplateElement).content.cloneNode(
       true,
     );
-    (clone as HTMLElement).querySelector("[data-target='title']")!.innerHTML =
+    (clone as HTMLElement).querySelector("[data-target='title']")!.textContent =
       title;
-    (clone as HTMLElement).querySelector("[data-target='content']")!.innerHTML =
-      content;
+    (clone as HTMLElement).querySelector(
+      "[data-target='content']",
+    )!.textContent = content;
     (clone as HTMLElement)
       .querySelector("[data-target='confirm-button']")!
       .setAttribute(action_type, action_url);

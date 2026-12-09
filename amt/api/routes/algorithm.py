@@ -16,13 +16,17 @@ from amt.api.deps import templates
 from amt.api.editable import (
     Editables,
     enrich_editable,
-    find_matching_editable,
     get_resolved_editable,
     get_resolved_editables,
 )
 from amt.api.editable_classes import EditModes, ResolvedEditable
 from amt.api.editable_enforcers import EditableEnforcerMustHaveMaintainer
-from amt.api.editable_route_utils import create_editable_for_role, get_user_id_or_error, update_handler
+from amt.api.editable_route_utils import (
+    create_editable_for_role,
+    find_matching_editable_in_scope,
+    get_user_id_or_error,
+    update_handler,
+)
 from amt.api.forms.algorithm import get_algorithm_members_form
 from amt.api.forms.measure import MeasureStatusOptions, get_measure_form
 from amt.api.lifecycles import Lifecycles, get_localized_lifecycles
@@ -401,7 +405,6 @@ async def get_algorithm_details(
     return templates.TemplateResponse(request, "algorithms/details_info.html.j2", context)
 
 
-# TODO: permissions are now checked on the route path, but updates are done on the GET parameter
 @router.get("/{algorithm_id}/edit")
 @permission({AuthorizationResource.ALGORITHM_SYSTEMCARD: [AuthorizationVerb.UPDATE]})
 async def get_algorithm_edit(
@@ -414,7 +417,9 @@ async def get_algorithm_edit(
     request.state.authorization_type = AuthorizationType.ALGORITHM
     user_id = get_user_id_or_error(request)
     context_variables: dict[str, str | int] = {}
-    matched_editable, extracted_context_variables = find_matching_editable(full_resource_path)
+    matched_editable, extracted_context_variables = await find_matching_editable_in_scope(
+        full_resource_path, {"algorithm_id": algorithm_id}, services_provider
+    )
     context_variables.update(extracted_context_variables)
     resolved_editable = get_resolved_editable(matched_editable, context_variables, False)
     editable = await enrich_editable(
@@ -439,7 +444,9 @@ async def get_algorithm_cancel(
 ) -> HTMLResponse:
     user_id = get_user_id_or_error(request)
     context_variables: dict[str, Any] = {"algorithm_id": algorithm_id}
-    matched_editable, extracted_context_variables = find_matching_editable(full_resource_path)
+    matched_editable, extracted_context_variables = await find_matching_editable_in_scope(
+        full_resource_path, {"algorithm_id": algorithm_id}, services_provider
+    )
     context_variables.update(extracted_context_variables)
     resolved_editable = get_resolved_editable(matched_editable, context_variables, False)
     editable = await enrich_editable(

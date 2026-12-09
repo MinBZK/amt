@@ -1,6 +1,6 @@
 from dataclasses import dataclass  # noqa: I001
 
-from amt.api.deps import custom_context_processor, hasattr_jinja, permission, instance, equal_or_includes
+from amt.api.deps import custom_context_processor, hasattr_jinja, permission, instance, equal_or_includes, safe_url
 from amt.core.authorization import AuthorizationVerb
 from amt.schema.shared import IterMixin
 
@@ -90,3 +90,21 @@ def test_equal_or_includes():
     assert equal_or_includes("abc", ["abc", "def"])
     assert False is equal_or_includes("abcd", ["abc", "def"])
     assert False is equal_or_includes("abcd", IterMixin())  # pyright: ignore[reportArgumentType]
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("https://example.com", "https://example.com"),
+        (" http://example.com ", "http://example.com"),
+        ("mailto:someone@example.com", "mailto:someone@example.com"),
+        ("javascript:alert(1)", "#"),
+        (" JavaScript:alert(1)", "#"),
+        ("java\tscript:alert(1)", "#"),
+        ("data:text/html,<script>alert(1)</script>", "#"),
+        ("www.example.com", "#"),
+        (None, "#"),
+    ],
+)
+def test_safe_url(value: object, expected: str):
+    assert safe_url(value) == expected
