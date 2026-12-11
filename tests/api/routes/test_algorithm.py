@@ -985,6 +985,41 @@ async def test_download_system_card_as_algorithm_viewer_is_denied(client: AsyncC
 
 
 @pytest.mark.asyncio
+async def test_download_button_only_shown_with_systemcard_update(client: AsyncClient, db: DatabaseTestUtils) -> None:
+    # given: an Algorithm Viewer
+    await db.given_sql(get_auth_setup_sql())
+    await db.given(
+        [
+            default_user(),
+            default_organization(),
+            default_algorithm_with_system_card("testalgorithm1"),
+            default_authorization(role_id=6, type="Algorithm", type_id=1),
+        ]
+    )
+
+    # when
+    response = await client.get("/algorithm/1/details")
+
+    # then
+    assert response.status_code == 200
+    assert b"amt.download_as_yaml" not in response.content
+
+
+@pytest.mark.asyncio
+async def test_download_button_shown_for_algorithm_maintainer(client: AsyncClient, db: DatabaseTestUtils) -> None:
+    # given
+    await db.given([default_user(), default_organization(), default_algorithm_with_system_card("testalgorithm1")])
+    await db.init_authorizations_and_roles()
+
+    # when
+    response = await client.get("/algorithm/1/details")
+
+    # then
+    assert response.status_code == 200
+    assert b"amt.download_as_yaml" in response.content
+
+
+@pytest.mark.asyncio
 async def test_get_file(
     minio_mock: MockMinioClient, client: AsyncClient, mocker: MockFixture, db: DatabaseTestUtils
 ) -> None:

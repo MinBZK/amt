@@ -10,7 +10,7 @@ from amt.api.editable_enforcers import (
 )
 from amt.core.authorization import AuthorizationVerb
 from amt.core.exceptions import AMTAuthorizationError, AMTRepositoryError
-from amt.models import Authorization, Organization
+from amt.models import Algorithm, Authorization, Organization
 from amt.models.authorization import Authorization as AuthorizationModel
 from amt.services.services_provider import ServicesProvider
 from fastapi.exceptions import RequestValidationError
@@ -31,11 +31,13 @@ async def test_editable_enforcer_for_organization_in_algorithm(mocker: MockerFix
     services_provider.get.return_value = mock_organization_service
 
     resolved_editable = mocker.Mock(spec=ResolvedEditable)
+    resolved_editable.resource_object = None
 
     context = {"user_id": 1, "new_values": {"organization": 2}}
 
     request = default_fastapi_request()
-    request.state.permissions = {"organization/2/algorithm": [AuthorizationVerb.UPDATE]}
+    # the rights of an Organization Member: moving in requires the same right as creating
+    request.state.permissions = {"organization/2/algorithm": [AuthorizationVerb.LIST, AuthorizationVerb.CREATE]}
 
     # when/then
     try:
@@ -58,6 +60,17 @@ async def test_editable_enforcer_for_organization_in_algorithm(mocker: MockerFix
             edit_mode=EditModes.EDIT,
             services_provider=services_provider,
         )
+
+    # when/then - keeping the current organization needs no create right
+    resolved_editable.resource_object = Algorithm(name="algorithm", organization_id=2)
+    await editable_enforcer.enforce(
+        request=default_fastapi_request(),
+        editable=resolved_editable,
+        editable_context=context,
+        edit_mode=EditModes.EDIT,
+        services_provider=services_provider,
+    )
+    resolved_editable.resource_object = None
 
     # when/then - test authorization error case
     mock_organization_service.find_by_id_and_user_id.side_effect = AMTRepositoryError("Not found")

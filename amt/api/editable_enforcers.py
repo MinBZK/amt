@@ -157,12 +157,15 @@ class EditableEnforcerForOrganizationInAlgorithm(EditableEnforcer):
         except AMTRepositoryError as e:
             raise AMTAuthorizationError from e
 
-        # Moving an algorithm into an organization also requires the permission to
-        # manage algorithms within that target organization. Membership alone is not
-        # enough (an Algorithm Member could otherwise move the algorithm elsewhere).
-        permissions = getattr(request.state, "permissions", {})
-        target_permission = AuthorizationResource.ORGANIZATION_ALGORITHM.format_map(
-            {"organization_id": organization_id}
-        )
-        if AuthorizationVerb.UPDATE not in permissions.get(target_permission, []):
+        if getattr(editable.resource_object, "organization_id", None) == organization_id:
+            return
+
+        # Moving an algorithm into an organization requires the same right as creating one there.
+        if not can_create_algorithm_in(request, organization_id):
             raise AMTAuthorizationError
+
+
+def can_create_algorithm_in(request: Request | None, organization_id: int) -> bool:
+    permissions = getattr(request.state, "permissions", {}) if request else {}
+    target_permission = AuthorizationResource.ORGANIZATION_ALGORITHM.format_map({"organization_id": organization_id})
+    return AuthorizationVerb.CREATE in permissions.get(target_permission, [])
