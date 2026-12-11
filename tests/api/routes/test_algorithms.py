@@ -16,8 +16,15 @@ from pytest_mock import MockFixture
 from starlette.datastructures import URL, Headers
 
 from tests.conftest import amt_vcr
-from tests.constants import default_algorithm, default_auth_user, default_instrument, default_organization, default_user
-from tests.database_test_utils import DatabaseTestUtils
+from tests.constants import (
+    default_algorithm,
+    default_auth_user,
+    default_authorization,
+    default_instrument,
+    default_organization,
+    default_user,
+)
+from tests.database_test_utils import DatabaseTestUtils, get_auth_setup_sql
 
 
 @pytest.mark.asyncio
@@ -146,6 +153,26 @@ async def test_post_new_algorithms(client: AsyncClient, mocker: MockFixture, db:
     assert response.status_code == 200
     assert response.headers["content-type"] == "text/html; charset=utf-8"
     assert response.headers["HX-Redirect"] == "/algorithm/1/info"
+
+
+@pytest.mark.asyncio
+async def test_post_new_algorithms_organization_viewer_is_denied(
+    client: AsyncClient, mocker: MockFixture, db: DatabaseTestUtils
+) -> None:
+    # given: an Organization Viewer (no permission to create algorithms in the organization)
+    await db.given_sql(get_auth_setup_sql())
+    await db.given([default_user(), default_organization(), default_authorization(role_id=3)])
+    client.cookies["fastapi-csrf-token"] = "1"
+    mocker.patch("amt.middleware.csrf.CookieOnlyCsrfProtect.validate_csrf", new_callable=mocker.AsyncMock)
+    mocker.patch("amt.api.routes.algorithms.get_user", return_value=default_auth_user())
+
+    new_algorithm = AlgorithmNew(name="denied algorithm", lifecycle="DESIGN", organization_id=1)
+
+    # when
+    response = await client.post("/algorithms/new", json=new_algorithm.model_dump(), headers={"X-CSRF-Token": "1"})
+
+    # then
+    assert response.status_code == 404
 
 
 @amt_vcr.use_cassette("tests/fixtures/vcr_cassettes/test_post_new_algorithms_write_system_card.yml")  # type: ignore

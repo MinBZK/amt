@@ -4,7 +4,7 @@ from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 
 from amt.api.editable_classes import EditableEnforcer, EditableValidator, EditModes, ResolvedEditable
-from amt.core.authorization import AuthorizationType
+from amt.core.authorization import AuthorizationResource, AuthorizationType, AuthorizationVerb
 from amt.core.dynamic_translations import ExternalFieldsTranslations
 from amt.core.exceptions import AMTAuthorizationError, AMTRepositoryError
 from amt.models import Authorization
@@ -148,10 +148,24 @@ class EditableEnforcerForOrganizationInAlgorithm(EditableEnforcer):
         edit_mode: EditModes,
         services_provider: ServicesProvider,
     ) -> None:
+        organization_id = int(editable_context["new_values"]["organization"])
         try:
             await (await services_provider.get(OrganizationsService)).find_by_id_and_user_id(
-                organization_id=int(editable_context["new_values"]["organization"]),
+                organization_id=organization_id,
                 user_id=editable_context["user_id"],
             )
         except AMTRepositoryError as e:
             raise AMTAuthorizationError from e
+
+        if getattr(editable.resource_object, "organization_id", None) == organization_id:
+            return
+
+        # Moving an algorithm into an organization requires the same right as creating one there.
+        if not can_create_algorithm_in(request, organization_id):
+            raise AMTAuthorizationError
+
+
+def can_create_algorithm_in(request: Request | None, organization_id: int) -> bool:
+    permissions = getattr(request.state, "permissions", {}) if request else {}
+    target_permission = AuthorizationResource.ORGANIZATION_ALGORITHM.format_map({"organization_id": organization_id})
+    return AuthorizationVerb.CREATE in permissions.get(target_permission, [])

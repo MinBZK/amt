@@ -16,11 +16,13 @@ from amt.api.editable import (
     save_editable,
 )
 from amt.api.editable_classes import Editable, EditableHook, EditModes, FormState, ResolvedEditable
+from amt.api.editable_converters import EditableConverterForOrganizationInAlgorithm
 from amt.api.editable_enforcers import EditableEnforcer
 from amt.api.editable_validators import EditableValidatorMinMaxLength
 from amt.api.editable_value_providers import EditableValuesProvider
 from amt.api.template_classes import LocaleJinja2Templates
 from amt.api.update_utils import convert_value_if_needed, extract_type_from_union, get_all_annotations
+from amt.core.authorization import AuthorizationVerb
 from amt.core.exceptions import AMTNotFound
 from amt.models import Authorization, Organization
 from amt.schema.shared import IterableMeta
@@ -553,21 +555,24 @@ async def test_enrich_editable_with_relative_path_none(mocker: MockerFixture):
 
 @pytest.mark.asyncio
 async def test_enrich_editable_select_my_organizations(mocker: MockerFixture):
-    # given
+    # given: the algorithm is in Org 1; the user may only create algorithms in Org 3
     editable = ResolvedEditable(
         full_resource_path="algorithm/1/organization",
         implementation_type=WebFormFieldImplementationType.SELECT_MY_ORGANIZATIONS,
+        converter=EditableConverterForOrganizationInAlgorithm(),
     )
 
     services_provider = mocker.Mock(spec=ServicesProvider)
     org_service = mocker.Mock(spec=OrganizationsService)
     org1 = Organization(id=1, name="Org 1")
     org2 = Organization(id=2, name="Org 2")
-    org_service.get_organizations_for_user = AsyncMock(return_value=[org1, org2])
+    org3 = Organization(id=3, name="Org 3")
+    org_service.get_organizations_for_user = AsyncMock(return_value=[org1, org2, org3])
 
-    # Create a mock for AlgorithmsService
+    algorithm = default_algorithm_with_system_card()
+    algorithm.organization = org1
     algorithms_service = mocker.Mock(spec=AlgorithmsService)
-    algorithms_service.get = AsyncMock(return_value=default_algorithm_with_system_card())
+    algorithms_service.get = AsyncMock(return_value=algorithm)
 
     # Configure services_provider to return different services based on class
     def get_service(service_class: type[BaseService]) -> type[BaseService]:
@@ -579,22 +584,22 @@ async def test_enrich_editable_select_my_organizations(mocker: MockerFixture):
 
     services_provider.get = AsyncMock(side_effect=get_service)
 
+    request = default_fastapi_request()
+    request.state.permissions = {"organization/3/algorithm": [AuthorizationVerb.LIST, AuthorizationVerb.CREATE]}
+
     # when
     result = await enrich_editable(
         editable,
         EditModes.EDIT,
         {"user_id": default_auth_user()["sub"], "algorithm_id": 1},
         services_provider,
-        default_fastapi_request(),
+        request,
     )
 
-    # then
+    # then: the current organization stays selectable, Org 2 (no create right) is left out
     assert result.form_options is not None
-    assert len(result.form_options) == 2
-    assert result.form_options[0].value == "1"
+    assert [option.value for option in result.form_options] == ["1", "3"]
     assert result.form_options[0].display_value == "Org 1"
-    assert result.form_options[1].value == "2"
-    assert result.form_options[1].display_value == "Org 2"
 
 
 @pytest.mark.asyncio

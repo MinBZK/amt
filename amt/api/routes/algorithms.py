@@ -18,6 +18,7 @@ from amt.api.risk_group import (
 )
 from amt.api.routes.shared import get_filters_and_sort_by
 from amt.core.authorization import AuthorizationResource, AuthorizationVerb, get_user
+from amt.core.exceptions import AMTPermissionDenied
 from amt.core.internationalization import get_current_translation
 from amt.models import Algorithm
 from amt.schema.algorithm import AlgorithmNew
@@ -176,6 +177,13 @@ async def post_new(
     algorithm_new: AlgorithmNew,
     services_provider: Annotated[ServicesProvider, Depends(get_service_provider)],
 ) -> HTMLResponse:
+    permissions = get_request_permissions(request)
+    organization_algorithm = AuthorizationResource.ORGANIZATION_ALGORITHM.format_map(
+        {"organization_id": algorithm_new.organization_id}
+    )
+    if AuthorizationVerb.CREATE not in permissions.get(organization_algorithm, []):
+        raise AMTPermissionDenied()
+
     algorithms_service = await services_provider.get(AlgorithmsService)
     user: dict[str, Any] | None = get_user(request)
     # TODO (Robbert): we need to handle (show) repository or service errors in the forms
