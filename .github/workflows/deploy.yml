@@ -10,10 +10,9 @@ on:
       environment:
         description: "Environment to deploy to"
         required: true
-        default: "sandbox"
+        default: "production"
         type: choice
         options:
-          - sandbox
           - production
 
 concurrency:
@@ -43,11 +42,6 @@ jobs:
         id: zad_config
         run: |
           case "${{ inputs.environment }}" in
-            sandbox)
-              echo "project_id=amt-odc" >> "$GITHUB_OUTPUT"
-              echo "deployment_name=deployment-1" >> "$GITHUB_OUTPUT"
-              echo "component=component-1" >> "$GITHUB_OUTPUT"
-              ;;
             production)
               echo "project_id=amt-odc-prd" >> "$GITHUB_OUTPUT"
               echo "deployment_name=productie" >> "$GITHUB_OUTPUT"
@@ -62,7 +56,7 @@ jobs:
       - name: Deploy to ZAD
         uses: RijksICTGilde/zad-actions/deploy@v4
         with:
-          api-key: ${{ inputs.environment == 'production' && secrets.ZAD_API_KEY_PRD || secrets.ZAD_API_KEY_DEV }}
+          api-key: ${{ secrets.ZAD_API_KEY_PRD }}
           project-id: ${{ steps.zad_config.outputs.project_id }}
           deployment-name: ${{ steps.zad_config.outputs.deployment_name }}
           component: ${{ steps.zad_config.outputs.component }}
