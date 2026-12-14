@@ -41,7 +41,7 @@ from amt.core.authorization import (
 )
 from amt.core.config import get_settings
 from amt.core.exception_handlers import translate_pydantic_exception
-from amt.core.exceptions import AMTNotFound
+from amt.core.exceptions import AMTNotFound, AMTPermissionDenied
 from amt.core.internationalization import get_current_translation
 from amt.core.session_utils import (
     PublishStep,
@@ -287,11 +287,22 @@ async def ar_set_organization(
     if credentials is None:
         return templates.Redirect(request, f"/algorithm/{algorithm_id}/publish/connection")
 
-    credentials.organization_id = selection.organization_id
-
-    if selection.organization_name:
+    allowed_organization_ids = {organisation.value for organisation in credentials.organisations}
+    if allowed_organization_ids:
+        # Only allow publishing to an organization that the Algoritmeregister returned
+        # for this account; never trust an arbitrary id sent by the client.
+        if selection.organization_id not in allowed_organization_ids:
+            raise AMTPermissionDenied()
+        credentials.organization_id = selection.organization_id
+    else:
+        # Fallback for accounts for which the register returned no organizations:
+        # the user has to supply the organization details manually.
+        credentials.organization_id = selection.organization_id
         credentials.organisations = [
-            OrganisationOption(value=selection.organization_id, label=selection.organization_name)
+            OrganisationOption(
+                value=selection.organization_id,
+                label=selection.organization_name or selection.organization_id,
+            )
         ]
 
     store_algoritmeregister_credentials(request, credentials)
@@ -523,7 +534,7 @@ async def publish_confirm(
     return templates.TemplateResponse(request, "publish/publish_confirm.html.j2", context)
 
 
-@router.get("/{algorithm_id}/publish/send", response_model=None)
+@router.post("/{algorithm_id}/publish/send", response_model=None)
 @permission({AuthorizationResource.ALGORITHM_PUBLISH: [AuthorizationVerb.CREATE]})
 async def publish_send(
     request: Request,
@@ -592,7 +603,7 @@ async def publish_send(
     )
 
 
-@router.get("/{algorithm_id}/release/{lars}")
+@router.post("/{algorithm_id}/release/{lars}")
 @permission({AuthorizationResource.ALGORITHM_PUBLISH: [AuthorizationVerb.CREATE]})
 async def publish_release(
     request: Request,
@@ -604,15 +615,18 @@ async def publish_release(
 
     publication_service = await services_provider.get(PublicationsService)
     publication = await publication_service.get_by_algorithm_id(algorithm_id)
+    if publication is None:
+        raise AMTNotFound()
+    publication_lars = publication.lars
 
-    if not publication or credentials.organization_id is None:
+    if publication_lars is None or publication_lars != lars or credentials.organization_id is None:
         raise AMTNotFound()
 
     await release_algorithm(
         username=credentials.username,
         password=credentials.password,
         organisation_id=credentials.organization_id,
-        lars_code=lars,
+        lars_code=publication_lars,
     )
 
     publication.publication_status = PublicationStatuses.STATE_2
@@ -636,15 +650,16 @@ async def preview(
 
     publication_service = await services_provider.get(PublicationsService)
     publication = await publication_service.get_by_algorithm_id(algorithm_id)
+    publication_lars = publication.lars if publication else None
 
-    if publication is None or credentials.organization_id is None:
+    if publication_lars is None or publication_lars != lars or credentials.organization_id is None:
         raise AMTNotFound()
 
     preview_result: PreviewResult = await preview_algorithm(
         username=credentials.username,
         password=credentials.password,
         organisation_id=credentials.organization_id,
-        lars_code=lars,
+        lars_code=publication_lars,
     )
 
     return RedirectResponse(url=preview_result.preview_url)

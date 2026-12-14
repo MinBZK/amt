@@ -430,6 +430,9 @@ export async function download_as_yaml(
 ): Promise<void> {
   try {
     const response = await fetch(`/algorithm/${algorithm_id}/download`);
+    if (!response.ok) {
+      throw new Error(`Download failed with status ${response.status}`);
+    }
     const blob = await response.blob(); // Get the response as a Blob
 
     const url = window.URL.createObjectURL(blob);
