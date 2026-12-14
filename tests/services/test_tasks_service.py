@@ -2,6 +2,7 @@ from collections.abc import Sequence
 from unittest.mock import patch
 
 import pytest
+from amt.core.exceptions import AMTNotFound
 from amt.models import Task, User
 from amt.models.algorithm import Algorithm
 from amt.repositories.tasks import TasksRepository
@@ -161,3 +162,18 @@ async def test_move_task(tasks_service_with_mock: TasksService, mock_tasks_repos
     await tasks_service_with_mock.move_task(2, 1, None, 1)
     task = await mock_tasks_repository.find_by_id(2)
     assert task.sort_order == 5
+
+
+@pytest.mark.asyncio
+async def test_move_task_outside_algorithm_raises_not_found(
+    tasks_service_with_mock: TasksService, mock_tasks_repository: MockTasksRepository
+):
+    mock_tasks_repository.reset()
+
+    # task 3 belongs to algorithm 2
+    with pytest.raises(AMTNotFound):
+        await tasks_service_with_mock.move_task(3, 1, algorithm_id=1)
+
+    # task 1 belongs to algorithm 1, but sibling 3 belongs to algorithm 2
+    with pytest.raises(AMTNotFound):
+        await tasks_service_with_mock.move_task(1, 1, next_sibling_id=3, algorithm_id=1)

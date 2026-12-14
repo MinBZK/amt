@@ -16,6 +16,7 @@ from amt.api.editable_enforcers import (
     EditableEnforcerForOrganizationInAlgorithm,
     EditableEnforcerMustHaveMaintainer,
     EditableEnforcerMustHaveMaintainerForLists,
+    can_create_algorithm_in,
 )
 from amt.api.editable_hooks import (
     PreConfirmAIActHook,
@@ -521,9 +522,12 @@ async def enrich_editable(  # noqa: C901
                 my_organizations = await (await services_provider.get(OrganizationsService)).get_organizations_for_user(
                     user_id=user_id
                 )
+                current_organization_id = editable.value.value if editable.value else None
                 editable.form_options = [
                     WebFormOption(value=str(organization.id), display_value=organization.name)
                     for organization in my_organizations
+                    if str(organization.id) == current_organization_id
+                    or can_create_algorithm_in(request, organization.id)
                 ]
         elif editable.implementation_type == WebFormFieldImplementationType.SELECT_LIFECYCLE:
             if request is None:

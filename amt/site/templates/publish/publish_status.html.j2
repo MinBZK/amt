@@ -69,7 +69,7 @@
                                 </c-p>
                             {% endif %}
                             <c-button type="button"
-                                      hx-get="/algorithm/{{ algorithm_id }}/release/{{ publication.lars }}"
+                                      hx-post="/algorithm/{{ algorithm_id }}/release/{{ publication.lars }}"
                                       hx-disabled-elt="this">
                                 {% trans %}Release publication{% endtrans %}
                             </c-button>

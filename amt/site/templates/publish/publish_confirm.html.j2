@@ -30,12 +30,12 @@
                             </c-p>
                             <c-layout-row gap="md">
                                 <c-button kind="secondary"
-                                          hx-get="./send"
+                                          hx-post="./send"
                                           hx-target="#publication-container"
                                           hx-swap="innerHTML"
                                           hx-disabled-elt="this">{% trans %}Publish{% endtrans %}</c-button>
                                 <c-button kind="primary"
-                                          hx-get="./send?release=true"
+                                          hx-post="./send?release=true"
                                           hx-target="#publication-container"
                                           hx-swap="innerHTML"
                                           hx-disabled-elt="this">{% trans %}Publish and release{% endtrans %}</c-button>

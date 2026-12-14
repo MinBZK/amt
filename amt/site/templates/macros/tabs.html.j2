@@ -20,21 +20,23 @@
         <div class="amt-flex-container">
             <h1 class="utrecht-heading-1 algorithm-title">{{ algorithm.name }}</h1>
             <div class="rvo-layout-row" id="algorithm-operations-div">
-                <div class="download-dropdown">
-                    <a class="rvo-alert--padding-xs" onclick="amt.show_download_dropdown()">
-                        <span class="utrecht-icon rvo-icon rvo-icon-downloaden rvo-icon--xl rvo-icon--hemelblauw rvo-link__icon--before"
-                              role="img"
-                              aria-label="Home"></span>
-                    </a>
-                    <div class="dropdown-underlay" onclick="amt.hide_download_dropdown()"></div>
-                    <div class="dropdown-content"
-                         id="dropdown-content"
-                         data-algorithm-id="{{ algorithm.id }}"
-                         data-algorithm-name="{{ algorithm.name }}"
-                         onclick="amt.download_as_yaml(this.dataset.algorithmId, this.dataset.algorithmName)">
-                        <a>{% trans %}Download as YAML{% endtrans %}</a>
+                {% if permission("algorithm/" ~ algorithm.id ~ "/systemcard", "Update", permissions) == True %}
+                    <div class="download-dropdown">
+                        <a class="rvo-alert--padding-xs" onclick="amt.show_download_dropdown()">
+                            <span class="utrecht-icon rvo-icon rvo-icon-downloaden rvo-icon--xl rvo-icon--hemelblauw rvo-link__icon--before"
+                                  role="img"
+                                  aria-label="Home"></span>
+                        </a>
+                        <div class="dropdown-underlay" onclick="amt.hide_download_dropdown()"></div>
+                        <div class="dropdown-content"
+                             id="dropdown-content"
+                             data-algorithm-id="{{ algorithm.id }}"
+                             data-algorithm-name="{{ algorithm.name }}"
+                             onclick="amt.download_as_yaml(this.dataset.algorithmId, this.dataset.algorithmName)">
+                            <a>{% trans %}Download as YAML{% endtrans %}</a>
+                        </div>
                     </div>
-                </div>
+                {% endif %}
                 {% if permission("algorithm/" ~ algorithm.id, "Delete", permissions) == True %}
                     <a onclick="amt.openModal('delete-modal')">
                         <span class="utrecht-icon rvo-icon rvo-icon-verwijderen rvo-icon--xl rvo-icon--hemelblauw rvo-link__icon--before"
