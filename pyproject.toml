@@ -170,6 +170,7 @@ authorized_licenses = [
     "BSD",
     "BSD-3-Clause",
     "BSD-2-Clause AND Unlicense",
+    "BSD-2-Clause AND Unlicense AND MIT",
     "GPL-2.0-or-later",
     "GNU General Public License v2 or later (GPLv2+)",
     "GNU General Public License v3 or later (GPLv3+)",
@@ -195,3 +196,5 @@ prometheus-client = "*"
 prometheus-fastapi-instrumentator = "*"
 # greenlet >=3.5 reports "MIT AND PSF-2.0" which liccheck doesn't parse correctly
 greenlet = "*"
+# pkginfo 2.0 is MIT but publishes no license metadata, so liccheck reports UNKNOWN
+pkginfo = "*"
