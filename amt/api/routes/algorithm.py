@@ -993,7 +993,7 @@ async def download_algorithm_system_card_as_yaml(
     algorithm = await get_algorithm_or_error(algorithm_id, algorithms_service, request)
 
     # Create YAML content in memory
-    yaml_content = yaml.dump(algorithm.system_card.model_dump(), sort_keys=False)
+    yaml_content = yaml.dump(algorithm.system_card.model_dump(), sort_keys=False)  # pyright: ignore[reportUnknownMemberType]
     filename = algorithm.name + "_" + datetime.datetime.now(datetime.UTC).isoformat() + ".yaml"
 
     # Return the YAML content directly without saving to disk

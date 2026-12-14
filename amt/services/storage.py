@@ -4,7 +4,7 @@ from typing import Any, TypedDict, Unpack
 
 import yaml
 import yaml_include
-from yaml import dump
+from yaml import dump  # pyright: ignore[reportUnknownVariableType]
 
 from amt.core.exceptions import AMTKeyError, AMTValueError
 
