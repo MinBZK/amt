@@ -420,6 +420,9 @@ msgstr ""
 "hebben."
 
 #: amt/core/exception_handlers.py:29
+msgid "This slug is already in use, choose another one."
+msgstr "Deze slug is al in gebruik, kies een andere."
+
 msgid "At least one member must have the maintainer role."
 msgstr "Tenminste één persoon moet de rol moet de rol 'beheerder' hebben."
 

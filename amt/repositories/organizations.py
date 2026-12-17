@@ -102,6 +102,11 @@ class OrganizationsRepository(BaseRepository):
         self.session.should_commit = True
         return organization
 
+    async def slug_exists(self, slug: str) -> bool:
+        # the unique constraint also covers deleted organizations, so this check does too
+        statement = select(Organization.id).where(Organization.slug == slug).limit(1)
+        return (await self.session.execute(statement)).first() is not None
+
     async def find_by_slug(self, slug: str) -> Organization:
         try:
             statement = select(Organization).where(Organization.slug == slug).where(Organization.deleted_at.is_(None))

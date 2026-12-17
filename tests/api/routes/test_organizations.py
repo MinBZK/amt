@@ -116,6 +116,31 @@ async def test_post_new_organizations(client: AsyncClient, mocker: MockFixture, 
 
 
 @pytest.mark.asyncio
+async def test_post_new_organization_duplicate_slug(
+    client: AsyncClient, mocker: MockFixture, db: DatabaseTestUtils
+) -> None:
+    await db.given([default_user(), default_organization()])
+    await db.init_authorizations_and_roles()
+
+    client.cookies["fastapi-csrf-token"] = "1"
+    new_organization = {
+        "name": "test-name",
+        "slug": default_organization().slug,
+        "authorization": [{"user_id": default_auth_user()["sub"], "role_id": 1, "type": "Organization"}],
+    }
+    mocker.patch("amt.middleware.csrf.CookieOnlyCsrfProtect.validate_csrf", new_callable=mocker.AsyncMock)
+    mocker.patch("amt.api.routes.organizations.get_user", return_value=default_auth_user())
+
+    response = await client.post(
+        "/organizations/new", json=new_organization, headers={"X-CSRF-Token": "1", "HX-Request": "true"}
+    )
+
+    assert response.status_code == 400
+    assert b"error-slug" in response.content
+    assert b"already in use" in response.content
+
+
+@pytest.mark.asyncio
 async def test_edit_organization_inline(client: AsyncClient, mocker: MockFixture, db: DatabaseTestUtils) -> None:
     # given
     await db.given([default_user(), default_organization()])

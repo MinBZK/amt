@@ -28,6 +28,7 @@ CUSTOM_MESSAGES = {
         "For {type} {type_name}, at least one member must have the maintainer role."
     ),
     "maintainer_role_required": _("At least one member must have the maintainer role."),
+    "slug_already_exists": _("This slug is already in use, choose another one."),
 }
 
 

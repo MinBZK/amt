@@ -3,6 +3,7 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from amt.api.decorators import permission
@@ -210,6 +211,9 @@ async def post_new(
 ) -> HTMLResponse:
     user_id = get_user_id_or_error(request)
     organizations_service = await services_provider.get(OrganizationsService)
+
+    if await organizations_service.slug_exists(organization_new.slug):
+        raise RequestValidationError([{"loc": ["slug"], "type": "slug_already_exists", "msg": "Slug already exists"}])
 
     organization = await organizations_service.save(
         name=organization_new.name,

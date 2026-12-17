@@ -93,7 +93,7 @@ async def auth_profile(
     authorizations_service = await services_provider.get(AuthorizationsService)
     user_id = get_user_id_or_error(request)
     users_service = await services_provider.get(UsersService)
-    user = users_service.find_by_id(user_id)
+    user = await users_service.find_by_id(user_id)
     filters: dict[str, Any] = {
         "type": AuthorizationType.ORGANIZATION,
         "user_id": UUID(user_id),

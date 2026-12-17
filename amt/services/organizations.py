@@ -60,6 +60,9 @@ class OrganizationsService(BaseService):
                 organization.users.append(user)  # pyright: ignore[reportUnknownMemberType,reportAttributeAccessIssue]
         return await self.organizations_repository.save(organization)
 
+    async def slug_exists(self, slug: str) -> bool:
+        return await self.organizations_repository.slug_exists(slug)
+
     async def find_by_slug(self, slug: str) -> Organization:
         return await self.organizations_repository.find_by_slug(slug)
 

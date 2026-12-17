@@ -414,6 +414,9 @@ msgid "For {type} {type_name}, at least one member must have the maintainer role
 msgstr ""
 
 #: amt/core/exception_handlers.py:29
+msgid "This slug is already in use, choose another one."
+msgstr ""
+
 msgid "At least one member must have the maintainer role."
 msgstr ""
 
