@@ -57,6 +57,14 @@ class Settings(BaseSettings):
 
     APP_DATABASE_FILE: str = "/database.sqlite3"
 
+    # Keep the pool small, but make sure a request that cannot get a connection fails fast, stale connections
+    # are replaced and a connection that is never returned (a leak) is detected, see amt/core/db.py.
+    APP_DATABASE_POOL_SIZE: int = 5
+    APP_DATABASE_POOL_MAX_OVERFLOW: int = 5
+    APP_DATABASE_POOL_TIMEOUT_SECONDS: int = 10
+    APP_DATABASE_POOL_RECYCLE_SECONDS: int = 1800
+    APP_DATABASE_POOL_LEAK_SECONDS: int = 300
+
     model_config = SettingsConfigDict(extra="ignore", env_file=".env")
 
     # FastAPI CSRF Protect Settings

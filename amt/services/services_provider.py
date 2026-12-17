@@ -56,16 +56,14 @@ class ServicesProvider:
         self._should_close_session = False
 
     async def initialize_session_if_needed(self) -> AsyncSessionWithCommitFlag:
+        # The session checks out a database connection on its first query, not here. Asking for the connection
+        # here would hold one from the first service lookup until the end of the request.
         if self._session is None:
             self._session = await get_session_non_generator()
             self._should_close_session = True
-            conn = (await self._session.connection()).sync_connection.connection.driver_connection  # pyright: ignore[reportUnknownVariableType, reportUnknownMemberType, reportOptionalMemberAccess, reportAttributeAccessIssue]
-            logger.debug(
-                f"ServiceProvider {id(self)} created a new session {conn} / {self._session.info.get('id', 'unknown')}"
-            )
+            logger.debug(f"ServiceProvider {id(self)} created a new session {self._session.info.get('id', 'unknown')}")
         else:
-            conn = (await self._session.connection()).sync_connection.connection.driver_connection  # pyright: ignore[reportUnknownVariableType, reportUnknownMemberType, reportOptionalMemberAccess, reportAttributeAccessIssue]
-            logger.debug(f"ServiceProvider {id(self)} using session {conn} / {self._session.info.get('id', 'unknown')}")
+            logger.debug(f"ServiceProvider {id(self)} using session {self._session.info.get('id', 'unknown')}")
 
         return self._session
 
