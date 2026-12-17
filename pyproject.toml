@@ -19,9 +19,9 @@ package-mode = false
 
 [tool.poetry.dependencies]
 python = "^3.12"
-# fastapi pinned < 0.140: from 0.140 onward, combined with prometheus-fastapi-instrumentator 8.1.0, it leaks
-# asyncpg connections in the test suite (see https://github.com/MinBZK/amt/pull/806)
-fastapi = ">=0.146.0,<0.147"
+# fastapi >= 0.162.7 shields async yield dependency cleanup on cancellation (fastapi/fastapi#16739), so a
+# cancelled request can no longer leave its database session unclosed
+fastapi = "^0.168.1"
 alembic = "^1.20.0"
 pydantic = "2.14.1"
 jinja2 = "^3.1.6"
