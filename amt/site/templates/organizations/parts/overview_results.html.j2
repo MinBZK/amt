@@ -76,65 +76,65 @@
             <div>
                 <span>
                     {% trans organizations_length %}{{ organizations_length }} result
-{% pluralize %}
-    {{ organizations_length }} results{% endtrans %}
-    </span>
-    {% if search or filters %}
-        <span>{% trans %}for{% endtrans %}</span>
-        {% if search %}<span><em>'{{ search }}'</em></span>{% endif %}
-    {% endif %}
-    <form name="htmx-remove-tags"
-          hx-target="#search-organization-container"
-          hx-include="this"
-          hx-swap="innerHTML"
-          style="display: inline-block">
-        <input type="hidden" name="search" value="{{ search }}">
-        {% for key, localized_value in filters.items() %}
-            <span target="_self"
-                  class="rvo-tag rvo-tag--default"
-                  hx-trigger="click"
-                  hx-get="/organizations/?skip=0&drop-filter-={{ key }}"
-                  hx-swap="innerHTML"
-                  style="cursor: pointer;
-                         display: inline-block">
-                <span class="utrecht-icon rvo-icon rvo-icon-kruis rvo-icon--sm form-input-clear"
-                      role="img"
-                      aria-label="Kruis"></span>
-                {{ localized_value.display_value }}
+                    {% pluralize %}
+                    {{ organizations_length }} results{% endtrans %}
+                </span>
+                {% if search or filters %}
+                    <span>{% trans %}for{% endtrans %}</span>
+                    {% if search %}<span><em>'{{ search }}'</em></span>{% endif %}
+                {% endif %}
+                <form name="htmx-remove-tags"
+                      hx-target="#search-organization-container"
+                      hx-include="this"
+                      hx-swap="innerHTML"
+                      style="display: inline-block">
+                    <input type="hidden" name="search" value="{{ search }}">
+                    {% for key, localized_value in filters.items() %}
+                        <span target="_self"
+                              class="rvo-tag rvo-tag--default"
+                              hx-trigger="click"
+                              hx-get="/organizations/?skip=0&drop-filter-={{ key }}"
+                              hx-swap="innerHTML"
+                              style="cursor: pointer;
+                                     display: inline-block">
+                            <span class="utrecht-icon rvo-icon rvo-icon-kruis rvo-icon--sm form-input-clear"
+                                  role="img"
+                                  aria-label="Kruis"></span>
+                            {{ localized_value.display_value }}
+                            <input type="hidden"
+                                   name="active-filter-{{ key }}"
+                                   value="{{ localized_value.value }}">
+                        </span>
+                    {% endfor %}
+                </form>
+            </div>
+        </div>
+        <form name="htmx-sort-form"
+              hx-include="this"
+              hx-target="#organization-search-results"
+              hx-swap="innerHTML">
+            <input type="hidden" name="search" value="{{ search }}">
+            {% for key, localized_value in filters.items() %}
                 <input type="hidden"
                        name="active-filter-{{ key }}"
                        value="{{ localized_value.value }}">
-            </span>
-        {% endfor %}
-    </form>
-    </div>
-    </div>
-    <form name="htmx-sort-form"
-          hx-include="this"
-          hx-target="#organization-search-results"
-          hx-swap="innerHTML">
-        <input type="hidden" name="search" value="{{ search }}">
-        {% for key, localized_value in filters.items() %}
-            <input type="hidden"
-                   name="active-filter-{{ key }}"
-                   value="{{ localized_value.value }}">
-        {% endfor %}
-        <table id="search-results-table" class="rvo-table margin-top-large">
-            <thead class="rvo-table-head">
-                <tr class="rvo-table-row">
-                    <th style="width: 60%" scope="col" class="rvo-table-header">
-                        {% trans %}Organization name{% endtrans %}
-                        {{ table_row.sort_button('name', sort_by, "/organizations/") }}
-                    </th>
-                    <th scope="col" class="rvo-table-header">{% trans %}Members{% endtrans %}</th>
-                    <th scope="col" class="rvo-table-header" style="white-space: nowrap">
-                        {% trans %}Last updated{% endtrans %}
-                        {{ table_row.sort_button('last_update', sort_by, "/organizations/") }}
-                    </th>
-                </tr>
-            </thead>
-            {% for organization in organizations %}{{ macros.overview_table_row(loop, organization) }}{% endfor %}
-        </table>
-    </form>
+            {% endfor %}
+            <table id="search-results-table" class="rvo-table margin-top-large">
+                <thead class="rvo-table-head">
+                    <tr class="rvo-table-row">
+                        <th style="width: 60%" scope="col" class="rvo-table-header">
+                            {% trans %}Organization name{% endtrans %}
+                            {{ table_row.sort_button('name', sort_by, "/organizations/") }}
+                        </th>
+                        <th scope="col" class="rvo-table-header">{% trans %}Members{% endtrans %}</th>
+                        <th scope="col" class="rvo-table-header" style="white-space: nowrap">
+                            {% trans %}Last updated{% endtrans %}
+                            {{ table_row.sort_button('last_update', sort_by, "/organizations/") }}
+                        </th>
+                    </tr>
+                </thead>
+                {% for organization in organizations %}{{ macros.overview_table_row(loop, organization) }}{% endfor %}
+            </table>
+        </form>
     </div>
 {% endif %}
