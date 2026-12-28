@@ -8,39 +8,39 @@
             <span>
                 {% trans amount_algorithm_systems %}
                 {{ amount_algorithm_systems }} result
-{% pluralize %}
-    {{ amount_algorithm_systems }} results
-    {% endtrans %}
-    </span>
-    {% if search or filters %}
-        <span>{% trans %}for{% endtrans %}</span>
-        {% if search %}<span><em>'{{ search }}'</em></span>{% endif %}
-    {% endif %}
-    <form name="htmx-remove-tags"
-          hx-target="#search-algorithm-container"
-          hx-include="this"
-          hx-swap="innerHTML"
-          style="display: inline-block">
-        <input type="hidden" name="search" value="{{ search }}">
-        {% for key, localized_value in filters.items() %}
-            <span target="_self"
-                  class="rvo-tag rvo-tag--default"
-                  hx-trigger="click"
-                  hx-get="{{ base_href }}?skip=0&drop-filter-={{ key }}"
-                  hx-swap="innerHTML"
-                  style="cursor: pointer;
-                         display: inline-block">
-                <span class="utrecht-icon rvo-icon rvo-icon-kruis rvo-icon--sm form-input-clear"
-                      role="img"
-                      aria-label="Kruis"></span>
-                {{ localized_value.display_value }}
-                <input type="hidden"
-                       name="active-filter-{{ key }}"
-                       value="{{ localized_value.value }}">
+                {% pluralize %}
+                {{ amount_algorithm_systems }} results
+                {% endtrans %}
             </span>
-        {% endfor %}
-    </form>
-    </div>
+            {% if search or filters %}
+                <span>{% trans %}for{% endtrans %}</span>
+                {% if search %}<span><em>'{{ search }}'</em></span>{% endif %}
+            {% endif %}
+            <form name="htmx-remove-tags"
+                  hx-target="#search-algorithm-container"
+                  hx-include="this"
+                  hx-swap="innerHTML"
+                  style="display: inline-block">
+                <input type="hidden" name="search" value="{{ search }}">
+                {% for key, localized_value in filters.items() %}
+                    <span target="_self"
+                          class="rvo-tag rvo-tag--default"
+                          hx-trigger="click"
+                          hx-get="{{ base_href }}?skip=0&drop-filter-={{ key }}"
+                          hx-swap="innerHTML"
+                          style="cursor: pointer;
+                                 display: inline-block">
+                        <span class="utrecht-icon rvo-icon rvo-icon-kruis rvo-icon--sm form-input-clear"
+                              role="img"
+                              aria-label="Kruis"></span>
+                        {{ localized_value.display_value }}
+                        <input type="hidden"
+                               name="active-filter-{{ key }}"
+                               value="{{ localized_value.value }}">
+                    </span>
+                {% endfor %}
+            </form>
+        </div>
     </div>
     {% if algorithms|length == 0 %}
         <div class="margin-top-large">
